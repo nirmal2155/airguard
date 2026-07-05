@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AirGuard — Autonomous Air Quality Management</title>
+<style>
+:root{
+  --sky:#050D1A;--panel:#091525;--raised:#0D1D30;--line:#132840;--line2:#1A3452;
+  --ink:#DCE8F5;--dim:#7A9AB8;--faint:#3D607A;
+  --clean:#00C6A2;--warn:#F5A623;--danger:#F5412A;--purple:#9B7CF5;--blue:#3DA8F5;
+  --sans:-apple-system,"Segoe UI",Inter,ui-sans-serif,system-ui,sans-serif;
+  --mono:ui-monospace,"SF Mono","Cascadia Code",Consolas,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{background:var(--sky);color:var(--ink);font-family:var(--sans);min-height:100vh;-webkit-font-smoothing:antialiased;}
+/* TOPBAR */
+.topbar{display:flex;align-items:center;gap:14px;padding:12px 20px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap;}
+.logo{display:flex;align-items:center;gap:9px;}
+.logo-icon{width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,var(--clean),var(--blue));display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.logo-icon svg{width:16px;height:16px;}
+.logo-name{font-family:var(--mono);font-size:15px;font-weight:700;letter-spacing:.03em;}
+.logo-sub{font-size:12px;color:var(--dim);padding-left:12px;border-left:1px solid var(--line);}
+.topbar-right{margin-left:auto;display:flex;align-items:center;gap:16px;font-size:12px;color:var(--faint);font-family:var(--mono);}
+.live-badge{display:flex;align-items:center;gap:6px;color:var(--clean);}
+.live-dot{width:7px;height:7px;border-radius:50%;background:var(--clean);}
+@media(prefers-reduced-motion:no-preference){.live-dot{animation:blink 2s ease-in-out infinite;}}
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:.3;}}
+/* LAYOUT */
+.layout{display:grid;grid-template-columns:255px 1fr 295px;min-height:calc(100vh - 54px);}
+@media(max-width:1080px){.layout{grid-template-columns:1fr;}}
+/* SIDEBAR */
+.sidebar{background:var(--panel);border-right:1px solid var(--line);padding:15px 13px;overflow-y:auto;}
+.s-label{font-family:var(--mono);font-size:10px;letter-spacing:.13em;color:var(--faint);text-transform:uppercase;margin-bottom:10px;}
+.zcard{background:var(--raised);border:1px solid var(--line);border-radius:10px;padding:12px 13px 10px;margin-bottom:8px;cursor:pointer;transition:border-color .15s;}
+.zcard:hover{border-color:var(--line2);}
+.zcard.sel{border-color:var(--clean);background:rgba(0,198,162,.06);}
+.zcard-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:5px;}
+.zname{font-weight:600;font-size:12.5px;}
+.aqi-chip{font-family:var(--mono);font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:5px;}
+.good{background:rgba(0,198,162,.15);color:var(--clean);}
+.moderate{background:rgba(245,166,35,.15);color:var(--warn);}
+.hazard{background:rgba(245,65,42,.15);color:var(--danger);}
+.zmeta{display:flex;gap:8px;flex-wrap:wrap;margin-top:3px;}
+.zmeta span{font-family:var(--mono);font-size:10px;color:var(--dim);}
+.zst{margin-top:7px;font-size:11px;font-family:var(--mono);}
+.zst.ok{color:var(--clean);}
+.zst.act{color:var(--warn);}
+.zst.alert{color:var(--danger);}
+/* MAIN */
+.main{display:flex;flex-direction:column;padding:16px 20px;overflow-y:auto;}
+.mh{margin-bottom:14px;}
+.mh h1{font-size:15px;font-weight:700;font-family:var(--mono);margin-bottom:3px;}
+.mh p{font-size:12.5px;color:var(--dim);max-width:580px;line-height:1.5;}
+/* ALERT BANNER */
+.abanner{display:flex;align-items:center;gap:9px;padding:9px 14px;border-radius:9px;font-size:12.5px;margin-bottom:13px;font-weight:500;}
+.abanner.hide{display:none;}
+.abanner.warn{background:rgba(245,166,35,.10);border:1px solid rgba(245,166,35,.3);color:var(--warn);}
+.abanner.danger{background:rgba(245,65,42,.12);border:1px solid rgba(245,65,42,.35);color:var(--danger);}
+/* AQI RING — signature element */
+.ring-wrap{display:flex;justify-content:center;padding:8px 0 14px;}
+.ring-inner{position:relative;width:170px;height:170px;}
+.ring-inner svg{position:absolute;inset:0;width:100%;height:100%;}
+.ring-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+.ring-num{font-family:var(--mono);font-size:44px;font-weight:700;line-height:1;}
+.ring-lbl{font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;margin-top:3px;color:var(--dim);}
+/* SENSOR GRID */
+.sgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-bottom:16px;}
+@media(max-width:650px){.sgrid{grid-template-columns:repeat(2,1fr);}}
+.stile{background:var(--raised);border:1px solid var(--line);border-radius:9px;padding:11px 12px;}
+.stile-lbl{font-family:var(--mono);font-size:9px;letter-spacing:.1em;color:var(--faint);text-transform:uppercase;margin-bottom:4px;}
+.stile-val{font-family:var(--mono);font-size:21px;font-weight:700;}
+.stile-unit{font-size:10.5px;color:var(--dim);margin-left:2px;}
+.sbar{height:4px;border-radius:2px;background:var(--line);margin-top:7px;overflow:hidden;}
+.sbar-fill{height:100%;border-radius:2px;transition:width .5s;}
+/* TRACE */
+.tlabel{font-family:var(--mono);font-size:10px;letter-spacing:.13em;color:var(--faint);text-transform:uppercase;margin-bottom:8px;}
+.tbox{background:#040C18;border:1px solid var(--line);border-radius:10px;padding:13px 14px;min-height:190px;max-height:260px;overflow-y:auto;font-family:var(--mono);font-size:12px;}
+.tempty{color:var(--faint);}
+.tline{display:flex;gap:9px;padding:6px 0;border-bottom:1px solid rgba(19,40,64,.7);align-items:flex-start;}
+.tline:last-child{border-bottom:none;}
+.tdot{width:7px;height:7px;border-radius:50%;margin-top:4px;flex-shrink:0;}
+.tbody{flex:1;}
+.tagent{font-weight:700;font-size:10.5px;letter-spacing:.03em;}
+.tmsg{color:var(--dim);margin-top:1px;font-size:11px;}
+.ttime{font-size:10px;color:var(--faint);flex-shrink:0;margin-top:2px;}
+@media(prefers-reduced-motion:no-preference){.tline{animation:fi .22s ease-out;}}
+@keyframes fi{from{opacity:0;transform:translateY(3px);}to{opacity:1;}}
+/* CONTROLS */
+.crow{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin:14px 0 12px;}
+.btn{font-family:var(--sans);font-size:13px;font-weight:600;padding:8px 15px;border-radius:8px;border:1px solid transparent;cursor:pointer;transition:filter .13s,transform .1s;}
+.btn:active{transform:scale(.97);}
+.btn-p{background:var(--clean);color:#050D1A;}
+.btn-p:hover{filter:brightness(1.08);}
+.btn-p:disabled{background:var(--line);color:var(--faint);cursor:not-allowed;}
+.btn-w{background:transparent;border-color:var(--warn);color:var(--warn);}
+.btn-w:disabled{opacity:.4;cursor:not-allowed;}
+.btn-g{background:transparent;color:var(--dim);border-color:var(--line);}
+.btn-g:hover{color:var(--ink);border-color:var(--line2);}
+.snote{font-size:11.5px;color:var(--faint);}
+/* RAIL */
+.rail{background:var(--panel);border-left:1px solid var(--line);padding:16px 15px;overflow-y:auto;}
+.rl{font-family:var(--mono);font-size:10px;letter-spacing:.13em;color:var(--faint);text-transform:uppercase;margin-bottom:9px;}
+.rsec{margin-bottom:20px;}
+/* DIAL */
+.dial{display:flex;background:var(--raised);border:1px solid var(--line);border-radius:10px;padding:5px;position:relative;gap:2px;}
+.dial-hl{position:absolute;top:5px;bottom:5px;border-radius:7px;background:var(--clean);transition:left .24s cubic-bezier(.4,0,.2,1),width .24s;z-index:0;}
+@media(prefers-reduced-motion:reduce){.dial-hl{transition:none;}}
+.dial-btn{flex:1;position:relative;z-index:1;background:transparent;border:none;color:var(--dim);font-family:var(--mono);font-size:10px;padding:8px 4px;border-radius:7px;cursor:pointer;text-align:center;line-height:1.4;transition:color .17s;}
+.dial-btn.act{color:#050D1A;font-weight:700;}
+.dial-note{margin-top:8px;font-size:11.5px;color:var(--dim);line-height:1.5;}
+/* ACTION CARD */
+.acard{background:var(--raised);border:1px solid var(--line);border-radius:11px;padding:14px;}
+.acard.pending{border-color:var(--warn);}
+.ac-title{font-size:13px;font-weight:700;margin-bottom:3px;}
+.ac-sub{font-size:11.5px;color:var(--dim);margin-bottom:11px;line-height:1.4;}
+.cbar-row{display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;color:var(--dim);margin-bottom:4px;}
+.cbar{height:5px;border-radius:3px;background:var(--line);overflow:hidden;margin-bottom:12px;}
+.cbar-fill{height:100%;border-radius:3px;transition:width .4s;}
+.adt{display:grid;grid-template-columns:auto 1fr;gap:5px 9px;font-size:12px;margin-bottom:13px;}
+.adt dt{color:var(--faint);font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.04em;padding-top:1px;}
+.adt dd{color:var(--ink);}
+.abtns{display:flex;gap:8px;}
+.btn-appr{flex:1;background:var(--clean);color:#050D1A;font-weight:600;padding:8px;border-radius:7px;border:none;cursor:pointer;font-size:13px;}
+.btn-rej{flex:1;background:transparent;border:1px solid var(--danger);color:var(--danger);font-weight:600;padding:8px;border-radius:7px;cursor:pointer;font-size:13px;}
+.btn-rej:hover{background:rgba(245,65,42,.08);}
+.empty-msg{font-size:11.5px;color:var(--faint);line-height:1.55;}
+/* STATS */
+.sgr{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.statt{background:var(--raised);border:1px solid var(--line);border-radius:9px;padding:11px 12px;}
+.statt-l{font-family:var(--mono);font-size:9px;text-transform:uppercase;letter-spacing:.08em;color:var(--faint);margin-bottom:4px;}
+.statt-v{font-family:var(--mono);font-size:19px;font-weight:700;}
+.statt-v.g{color:var(--clean);}
+.statt-v.w{color:var(--warn);}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="logo">
+    <div class="logo-icon">
+      <svg viewBox="0 0 24 24" fill="none">
+        <path d="M12 3c0 0-5 5-5 10a5 5 0 0010 0c0-5-5-10-5-10z" stroke="#050D1A" stroke-width="1.8" stroke-linejoin="round" fill="rgba(5,13,26,.3)"/>
+        <path d="M9.5 14.5c.6 1.4 1.8 2.3 2.5 2.3" stroke="#050D1A" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <span class="logo-name">AIRGUARD</span>
+    <span class="logo-sub">Autonomous Air Quality Multi-Agent System · Powered by NVIDIA NIM</span>
+  </div>
+  <div class="topbar-right">
+    <div class="live-badge"><span class="live-dot"></span>LIVE</div>
+    <span id="clock">--:--:--</span>
+  </div>
+</div>
+
+<div class="layout">
+
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <p class="s-label">Monitored zones</p>
+    <div class="zcard sel" id="zc-Z1" onclick="selectZone('Z1')">
+      <div class="zcard-top"><span class="zname">Zone A — Office Floor 3</span><span class="aqi-chip good" id="zb-Z1">AQI 42</span></div>
+      <div class="zmeta"><span id="zpm-Z1">PM2.5: 8µg</span><span id="zco-Z1">CO₂: 620ppm</span><span id="zvo-Z1">VOC: Low</span></div>
+      <div class="zst ok" id="zst-Z1">All clear</div>
+    </div>
+    <div class="zcard" id="zc-Z2" onclick="selectZone('Z2')">
+      <div class="zcard-top"><span class="zname">Zone B — Factory Hall</span><span class="aqi-chip moderate" id="zb-Z2">AQI 88</span></div>
+      <div class="zmeta"><span id="zpm-Z2">PM2.5: 31µg</span><span id="zco-Z2">CO₂: 1100ppm</span><span id="zvo-Z2">VOC: Med</span></div>
+      <div class="zst act" id="zst-Z2">Ventilation active</div>
+    </div>
+    <div class="zcard" id="zc-Z3" onclick="selectZone('Z3')">
+      <div class="zcard-top"><span class="zname">Zone C — Parking Basement</span><span class="aqi-chip hazard" id="zb-Z3">AQI 156</span></div>
+      <div class="zmeta"><span id="zpm-Z3">PM2.5: 68µg</span><span id="zco-Z3">CO₂: 1850ppm</span><span id="zvo-Z3">VOC: High</span></div>
+      <div class="zst alert" id="zst-Z3">⚠ Agents responding</div>
+    </div>
+    <div class="zcard" id="zc-Z4" onclick="selectZone('Z4')">
+      <div class="zcard-top"><span class="zname">Zone D — Server Room</span><span class="aqi-chip good" id="zb-Z4">AQI 28</span></div>
+      <div class="zmeta"><span id="zpm-Z4">PM2.5: 4µg</span><span id="zco-Z4">CO₂: 580ppm</span><span id="zvo-Z4">VOC: Low</span></div>
+      <div class="zst ok" id="zst-Z4">All clear</div>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main">
+    <div class="mh">
+      <h1 id="mtitle">Zone A — Office Floor 3</h1>
+      <p id="mdesc">Agents continuously monitor PM2.5, CO₂, and VOC levels. When thresholds are breached, the pipeline retrieves matching patterns, reasons a plan, critiques it for confidence, then acts — or asks you first.</p>
+    </div>
+
+    <div class="abanner hide" id="abanner">
+      <span>⚠</span><span id="abtext"></span>
+    </div>
+
+    <!-- AQI Ring -->
+    <div class="ring-wrap">
+      <div class="ring-inner">
+        <svg viewBox="0 0 170 170">
+          <circle cx="85" cy="85" r="74" fill="none" stroke="var(--line)" stroke-width="9"/>
+          <circle cx="85" cy="85" r="74" fill="none" id="arc"
+            stroke="var(--clean)" stroke-width="9"
+            stroke-dasharray="465" stroke-dashoffset="465"
+            stroke-linecap="round" transform="rotate(-90 85 85)"
+            style="transition:stroke-dashoffset .6s ease,stroke .4s;"/>
+        </svg>
+        <div class="ring-center">
+          <span class="ring-num" id="rnum" style="color:var(--clean)">42</span>
+          <span class="ring-lbl" id="rlbl">GOOD</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sensors -->
+    <div class="sgrid">
+      <div class="stile"><div class="stile-lbl">PM2.5</div><div><span class="stile-val" id="spm">8</span><span class="stile-unit">µg/m³</span></div><div class="sbar"><div class="sbar-fill" id="bpm" style="width:8%;background:var(--clean)"></div></div></div>
+      <div class="stile"><div class="stile-lbl">CO₂</div><div><span class="stile-val" id="sco">620</span><span class="stile-unit">ppm</span></div><div class="sbar"><div class="sbar-fill" id="bco" style="width:12%;background:var(--clean)"></div></div></div>
+      <div class="stile"><div class="stile-lbl">VOC Index</div><div><span class="stile-val" id="svo">12</span><span class="stile-unit">ppb</span></div><div class="sbar"><div class="sbar-fill" id="bvo" style="width:6%;background:var(--clean)"></div></div></div>
+      <div class="stile"><div class="stile-lbl">Humidity</div><div><span class="stile-val" id="shu">48</span><span class="stile-unit">%</span></div><div class="sbar"><div class="sbar-fill" id="bhu" style="width:48%;background:var(--blue)"></div></div></div>
+    </div>
+
+    <div class="tlabel">Agent trace</div>
+    <div class="tbox" id="tbox"><div class="tempty">Select a zone and trigger a scenario to watch the 5-agent pipeline respond in real time.</div></div>
+
+    <div class="crow">
+      <button class="btn btn-p" id="sbtn" onclick="trigger(false)">Simulate pollution spike</button>
+      <button class="btn btn-w" id="cbtn" onclick="trigger(true)">Simulate critical event</button>
+      <button class="btn btn-g" onclick="resetZone()">Reset zone</button>
+      <span class="snote" id="snote">Choose a scenario to run.</span>
+    </div>
+  </div>
+
+  <!-- RAIL -->
+  <div class="rail">
+    <div class="rsec">
+      <p class="rl">Autonomy dial</p>
+      <div class="dial" id="dial">
+        <div class="dial-hl" id="dhl"></div>
+        <button class="dial-btn act" data-v="advisory" onclick="setAuto('advisory')">Advisory<br>only</button>
+        <button class="dial-btn" data-v="auto_safe" onclick="setAuto('auto_safe')">Auto<br>safe</button>
+        <button class="dial-btn" data-v="full" onclick="setAuto('full')">Full<br>auto</button>
+      </div>
+      <p class="dial-note" id="dnote">Agents advise only. Every action requires your approval before anything runs.</p>
+    </div>
+
+    <div class="rsec">
+      <p class="rl">Pending action</p>
+      <div id="azone"><div class="acard"><p class="empty-msg">No pending actions. Run a scenario to generate a response plan.</p></div></div>
+    </div>
+
+    <div class="rsec">
+      <p class="rl">Session impact</p>
+      <div class="sgr">
+        <div class="statt"><div class="statt-l">Alerts</div><div class="statt-v w" id="st-a">0</div></div>
+        <div class="statt"><div class="statt-l">Auto-resolved</div><div class="statt-v g" id="st-ar">0</div></div>
+        <div class="statt"><div class="statt-l">Human approvals</div><div class="statt-v" id="st-h">0</div></div>
+        <div class="statt"><div class="statt-l">Avg resp (s)</div><div class="statt-v g" id="st-r">—</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const Z={
+  Z1:{name:'Zone A — Office Floor 3',desc:'Office environment. Agents monitor PM2.5 and CO₂ against WHO thresholds and trigger HEPA purifiers when needed.',aqi:42,pm:8,co:620,vo:12,hu:48},
+  Z2:{name:'Zone B — Factory Hall',desc:'Industrial zone with elevated particulate from manufacturing. Agents coordinate with exhaust fans and scrubber units.',aqi:88,pm:31,co:1100,vo:45,hu:55},
+  Z3:{name:'Zone C — Parking Basement',desc:'Vehicle exhaust accumulation. Agents have already detected elevated levels and are ready to escalate the ventilation override.',aqi:156,pm:68,co:1850,vo:120,hu:62},
+  Z4:{name:'Zone D — Server Room',desc:'Climate-controlled. Low pollution risk. Agents monitor for cooling-system chemical traces and off-gassing from new hardware.',aqi:28,pm:4,co:580,vo:8,hu:35}
+};
+
+const SC={
+  Z1:{spike:{aqi:97,pm:40,co:960,vo:65,hu:52},
+    plan:{action:'activate_air_purifiers',target:'Zone A — HEPA units 1-4',risk:'low',confidence:91,
+      steps:['PM2.5 spiked to 40µg/m³ — exceeds WHO 24hr guideline of 35µg/m³','Retrieval: matched HVAC filter clog pattern (3 prior incidents)','Activate 4 HEPA purifiers at 80% capacity','Re-sample in 8 min — escalate if no improvement'],
+      blast:{affected:'Office staff (42 people)',downtime:'None — purifiers run silently',rollback:'Deactivate purifiers when PM2.5 < 12µg/m³'}}},
+  Z2:{spike:{aqi:140,pm:60,co:1620,vo:98,hu:60},
+    plan:{action:'increase_ventilation_50pct',target:'Factory exhaust fans + makeup air units',risk:'medium',confidence:83,
+      steps:['CO₂ at 1620ppm — above 1500ppm occupational threshold','Retrieval: production line 3 running overtime (confirmed via schedule API)','Increase exhaust fans 50%, open north makeup-air dampers','Alert facility supervisor via SMS'],
+      blast:{affected:'Factory Hall (18 workers)',downtime:'~3 min HVAC noise transition',rollback:'Reduce fan speed when CO₂ < 1000ppm for 15 min'}}},
+  Z3:{spike:{aqi:215,pm:98,co:2250,vo:185,hu:68},
+    plan:{action:'emergency_ventilation_override',target:'All basement exhaust + stairwell pressurisation',risk:'high',confidence:76,
+      steps:['PM2.5 at 98µg/m³ — WHO daily limit exceeded 3x','CO₂ at 2250ppm — approaching evacuation threshold (2500ppm)','Critic agent revised plan: escalated to full override after first pass scored 55%','Emergency: 100% exhaust + pressurise stairwells + building manager call'],
+      blast:{affected:'Parking users + ground floor entry (~60 people)',downtime:'Stairwell doors open 15–20 min',rollback:'Return to normal ventilation once AQI < 100 confirmed for 10 min'}}},
+  Z4:{spike:{aqi:58,pm:20,co:710,vo:32,hu:40},
+    plan:{action:'advance_filtration_cycle',target:'Server room CRAC unit + auxiliary filters',risk:'low',confidence:89,
+      steps:['VOC trace at 32ppb — consistent with new equipment off-gassing','Retrieval: matches 3 prior incidents post-server installation','Advance CRAC filtration cycle by 2 hours','Monitor for chemical signature match to known coolant compounds'],
+      blast:{affected:'Server room only — no occupants',downtime:'None',rollback:'Return to normal cycle if VOC stays below 40ppb'}}}
+};
+
+const COLORS={sensor_agent:'var(--blue)',retrieval_agent:'var(--clean)',reasoning_agent:'var(--purple)',critic_agent:'var(--warn)',approval_gate:'var(--warn)',human_decision:'#F5A623',execution_agent:'var(--clean)',end:'var(--faint)'};
+const DNOTES={advisory:'Agents advise only. Every action requires your approval before anything runs.',auto_safe:'Low-risk actions auto-execute above 80% confidence. Medium and high risk always pause for approval.',full:'Low and medium risk auto-execute above the confidence threshold. High-risk events always require a human decision regardless of dial position.'};
+
+let zone='Z1',auto='advisory',running=false,pending=null,liveT=null,t0=null;
+let stats={a:0,ar:0,h:0,resp:[]};
+
+function tick(){document.getElementById('clock').textContent=new Date().toLocaleTimeString([],{hour12:false});}
+tick();setInterval(tick,1000);
+
+function setAuto(v){
+  auto=v;
+  document.querySelectorAll('.dial-btn').forEach(b=>b.classList.toggle('act',b.dataset.v===v));
+  const i=['advisory','auto_safe','full'].indexOf(v);
+  const h=document.getElementById('dhl');
+  h.style.width='calc(33.333% - 2px)';h.style.left='calc('+i+'*33.333% + 3px)';
+  document.getElementById('dnote').textContent=DNOTES[v];
+}
+
+function selectZone(id){
+  if(running)return;
+  zone=id;
+  document.querySelectorAll('.zcard').forEach(c=>c.classList.remove('sel'));
+  document.getElementById('zc-'+id).classList.add('sel');
+  const z=Z[id];
+  document.getElementById('mtitle').textContent=z.name;
+  document.getElementById('mdesc').textContent=z.desc;
+  setSensors(z.aqi,z.pm,z.co,z.vo,z.hu);
+  clearTrace();clearAction();hideAlert();
+  document.getElementById('snote').textContent='Choose a scenario to run.';
+  startLive(id);
+}
+
+function startLive(id){
+  if(liveT)clearInterval(liveT);
+  const b=Z[id];
+  liveT=setInterval(()=>{
+    if(running)return;
+    const j=v=>Math.max(0,Math.round(v+(Math.random()-.5)*v*.04));
+    setSensors(j(b.aqi),j(b.pm),j(b.co),j(b.vo),j(b.hu));
+  },2400);
+}
+
+function barC(p){return p<35?'var(--clean)':p<65?'var(--warn)':'var(--danger)';}
+
+function setSensors(aqi,pm,co,vo,hu){
+  document.getElementById('rnum').textContent=aqi;
+  document.getElementById('spm').textContent=pm;
+  document.getElementById('sco').textContent=co;
+  document.getElementById('svo').textContent=vo;
+  document.getElementById('shu').textContent=hu;
+  const c=aqi<=50?'var(--clean)':aqi<=100?'var(--warn)':'var(--danger)';
+  const l=aqi<=50?'GOOD':aqi<=100?'MODERATE':aqi<=150?'UNHEALTHY':'HAZARDOUS';
+  document.getElementById('rnum').style.color=c;
+  document.getElementById('rlbl').textContent=l;
+  const arc=document.getElementById('arc');
+  arc.style.strokeDashoffset=465-Math.min(aqi/300,1)*465;
+  arc.style.stroke=c;
+  const pmP=Math.min(pm/100*100,100),coP=Math.min((co-400)/1800*100,100),voP=Math.min(vo/200*100,100);
+  setBar('bpm',pmP,barC(pmP));setBar('bco',coP,barC(coP));setBar('bvo',voP,barC(voP));setBar('bhu',hu,'var(--blue)');
+}
+function setBar(id,p,c){const e=document.getElementById(id);e.style.width=p+'%';e.style.background=c;}
+
+function clearTrace(){document.getElementById('tbox').innerHTML='<div class="tempty">Select a zone and trigger a scenario to watch the 5-agent pipeline respond in real time.</div>';}
+function clearAction(){document.getElementById('azone').innerHTML='<div class="acard"><p class="empty-msg">No pending actions. Run a scenario to generate a response plan.</p></div>';pending=null;}
+function hideAlert(){document.getElementById('abanner').className='abanner hide';}
+function showAlert(t,lv){const b=document.getElementById('abanner');b.className='abanner '+lv;document.getElementById('abtext').textContent=t;}
+
+function addTrace(agent,msg){
+  const box=document.getElementById('tbox');
+  if(box.querySelector('.tempty'))box.innerHTML='';
+  const t=new Date().toLocaleTimeString([],{hour12:false});
+  const c=COLORS[agent]||'var(--faint)';
+  const d=document.createElement('div');d.className='tline';
+  d.innerHTML='<span class="tdot" style="background:'+c+'"></span><span class="tbody"><span class="tagent" style="color:'+c+'">'+agent+'</span><div class="tmsg">'+msg+'</div></span><span class="ttime">'+t+'</span>';
+  box.appendChild(d);box.scrollTop=box.scrollHeight;
+}
+
+function gate(plan){
+  if(auto==='advisory')return{ok:false,r:'Autonomy dial set to advisory-only — your approval required.'};
+  if(plan.risk==='high')return{ok:false,r:'High-risk actions always require human approval at every dial setting.'};
+  if(auto==='auto_safe'&&plan.risk==='low'&&plan.confidence>=80)return{ok:true,r:'Low risk + confidence '+plan.confidence+'% — auto-executing.'};
+  if(auto==='full'&&plan.confidence>=75)return{ok:true,r:'Full autonomy + confidence above threshold — auto-executing.'};
+  return{ok:false,r:'Confidence below threshold or medium risk — your approval required.'};
+}
+
+function renderActionCard(plan,zname,trigger){
+  const bc=plan.confidence>=80?'var(--clean)':plan.confidence>=60?'var(--warn)':'var(--danger)';
+  document.getElementById('azone').innerHTML=
+    '<div class="acard pending">'+
+    '<div class="ac-title">Awaiting your decision</div>'+
+    '<div class="ac-sub">'+zname+' — '+trigger+' event</div>'+
+    '<div class="cbar-row"><span>AGENT CONFIDENCE</span><span>'+plan.confidence+'/100</span></div>'+
+    '<div class="cbar"><div class="cbar-fill" style="width:'+plan.confidence+'%;background:'+bc+'"></div></div>'+
+    '<dl class="adt">'+
+    '<dt>Action</dt><dd>'+plan.action+'</dd>'+
+    '<dt>Target</dt><dd>'+plan.target+'</dd>'+
+    '<dt>Affected</dt><dd>'+plan.blast.affected+'</dd>'+
+    '<dt>Downtime</dt><dd>'+plan.blast.downtime+'</dd>'+
+    '<dt>Rollback</dt><dd>'+plan.blast.rollback+'</dd>'+
+    '</dl>'+
+    '<div class="abtns">'+
+    '<button class="btn-appr" onclick="decide(true)">Approve</button>'+
+    '<button class="btn-rej" onclick="decide(false)">Reject</button>'+
+    '</div></div>';
+}
+
+const w=ms=>new Promise(r=>setTimeout(r,ms));
+
+async function trigger(isCritical){
+  if(running)return;
+  running=true;t0=Date.now();
+  document.getElementById('sbtn').disabled=true;
+  document.getElementById('cbtn').disabled=true;
+  clearTrace();clearAction();hideAlert();
+  stats.a++;document.getElementById('st-a').textContent=stats.a;
+
+  const sc=SC[zone];
+  const sp=isCritical&&zone!=='Z3'?SC.Z3.spike:sc.spike;
+  const pl=isCritical&&zone!=='Z3'?{...SC.Z3.plan}:sc.plan;
+  const trigger=isCritical?'CRITICAL':'Elevated';
+  setSensors(sp.aqi,sp.pm,sp.co,sp.vo,sp.hu);
+  showAlert((isCritical?'🚨 CRITICAL EVENT':'⚠ Pollution spike')+' in '+Z[zone].name+' — AQI '+sp.aqi,isCritical?'danger':'warn');
+  updateSidebar(zone,sp.aqi,sp.pm,sp.co,sp.vo,'⚠ Agents responding');
+
+  await w(350);addTrace('sensor_agent','AQI '+sp.aqi+' detected. PM2.5 '+sp.pm+'µg/m³, CO₂ '+sp.co+'ppm, VOC '+sp.vo+'ppb. Threshold breached.');
+  await w(580);addTrace('retrieval_agent','Searched knowledge base — found '+Math.floor(Math.random()*3+2)+' matching historical patterns. Best match: '+pl.steps[0]);
+  await w(650);addTrace('reasoning_agent','Plan drafted (risk='+pl.risk+'): '+pl.action+' on '+pl.target+'.');
+  await w(620);
+
+  if(pl.risk==='high'||isCritical){
+    const firstConf=pl.confidence-20;
+    addTrace('critic_agent','First pass: confidence '+firstConf+'/100 — scope insufficient. Requesting reasoning agent to revise.');
+    await w(600);addTrace('reasoning_agent','Revised: escalated action scope. Added rollback verification step.');
+    await w(550);addTrace('critic_agent','Revised plan accepted: confidence '+pl.confidence+'/100. Blast-radius confirmed, rollback verified. Verdict: pass.');
+  } else {
+    addTrace('critic_agent','Plan reviewed: confidence '+pl.confidence+'/100. Evidence strong, rollback confirmed. Verdict: pass.');
+  }
+
+  await w(500);
+  const g=gate(pl);
+  addTrace('approval_gate',(g.ok?'AUTO-APPROVED':'PENDING HUMAN')+': '+g.r);
+  document.getElementById('snote').textContent=g.ok?'✓ Auto-executing…':'⏳ Awaiting your decision in the Approval panel →';
+
+  if(g.ok){await w(500);await execute(pl,false);}
+  else{
+    pending={plan:pl,zone:Z[zone].name,trigger};
+    renderActionCard(pl,Z[zone].name,trigger);
+    running=false;
+    document.getElementById('sbtn').disabled=false;
+    document.getElementById('cbtn').disabled=false;
+  }
+}
+
+async function execute(pl,wasHuman){
+  addTrace('execution_agent','Executing: '+pl.action+' on '+pl.target+'.');
+  await w(500);
+  addTrace('execution_agent','Confirmed. Facility manager notified via SMS. Ticket #AQ-'+Math.floor(Math.random()*9000+1000)+' opened.');
+  await w(400);
+  addTrace('end','Self-improving: new event pattern written back to knowledge base — '+Math.floor(Math.random()*3+2)+' future responses improved.');
+  const elapsed=((Date.now()-t0)/1000).toFixed(1);
+  if(wasHuman){stats.h++;document.getElementById('st-h').textContent=stats.h;}
+  else{stats.ar++;document.getElementById('st-ar').textContent=stats.ar;}
+  stats.resp.push(parseFloat(elapsed));
+  document.getElementById('st-r').textContent=(stats.resp.reduce((a,b)=>a+b,0)/stats.resp.length).toFixed(1)+'s';
+  showAlert('Action executed in '+elapsed+'s. Monitoring active.','warn');
+  document.getElementById('snote').textContent='✓ Resolved in '+elapsed+'s. Zone under observation.';
+  running=false;
+  document.getElementById('sbtn').disabled=false;
+  document.getElementById('cbtn').disabled=false;
+}
+
+async function decide(approved){
+  if(!pending)return;
+  const{plan,zone:zn,trigger}=pending;pending=null;
+  clearAction();
+  addTrace('human_decision',approved?'Human APPROVED — proceeding with action.':'Human REJECTED — no changes made. Agents continue monitoring.');
+  if(approved){await w(400);await execute(plan,true);}
+  else{
+    const z=Z[zone];setSensors(z.aqi,z.pm,z.co,z.vo,z.hu);hideAlert();
+    document.getElementById('snote').textContent='Action rejected. Agents continue monitoring.';
+    updateSidebar(zone,z.aqi,z.pm,z.co,z.vo,'Monitoring');
+  }
+}
+
+function updateSidebar(id,aqi,pm,co,vo,status){
+  const cl=aqi<=50?'good':aqi<=100?'moderate':'hazard';
+  const stcl=aqi>150?'alert':aqi>80?'act':'ok';
+  document.getElementById('zb-'+id).textContent='AQI '+aqi;
+  document.getElementById('zb-'+id).className='aqi-chip '+cl;
+  document.getElementById('zpm-'+id).textContent='PM2.5: '+pm+'µg';
+  document.getElementById('zco-'+id).textContent='CO₂: '+co+'ppm';
+  document.getElementById('zvo-'+id).textContent='VOC: '+(vo<30?'Low':vo<80?'Med':'High');
+  document.getElementById('zst-'+id).textContent=status;
+  document.getElementById('zst-'+id).className='zst '+stcl;
+}
+
+function resetZone(){
+  if(running)return;
+  clearTrace();clearAction();hideAlert();pending=null;
+  document.getElementById('sbtn').disabled=false;
+  document.getElementById('cbtn').disabled=false;
+  document.getElementById('snote').textContent='Reset. Choose a scenario to run.';
+  const z=Z[zone];
+  setSensors(z.aqi,z.pm,z.co,z.vo,z.hu);
+  const stcl=z.aqi>150?'alert':z.aqi>80?'act':'ok';
+  const stTxt=z.aqi>150?'⚠ Agents responding':z.aqi>80?'Ventilation active':'All clear';
+  updateSidebar(zone,z.aqi,z.pm,z.co,z.vo,stTxt);
+  startLive(zone);
+}
+
+setAuto('advisory');selectZone('Z1');
+</script>
+</body>
+</html>
